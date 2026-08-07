@@ -1,0 +1,31 @@
+{
+  "Programming": [
+    "python",
+    "java",
+    "exception",
+    "traceback",
+    "error",
+    "stack",
+    "git",
+    "github"
+  ],
+  "Assignment": [
+    "assignment",
+    "question",
+    "marks",
+    "semester",
+    "exam"
+  ],
+  "Meeting": [
+    "zoom",
+    "meet",
+    "teams"
+  ],
+  "Receipt": [
+    "invoice",
+    "receipt",
+    "amount",
+    "payment",
+    "upi"
+  ]
+}

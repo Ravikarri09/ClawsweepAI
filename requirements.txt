@@ -1,0 +1,9 @@
+easyocr
+torch
+torchvision
+opencv-python
+pillow
+watchdog
+schedule
+plyer
+python-dotenv
