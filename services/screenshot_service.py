@@ -4,6 +4,7 @@ from database.database import Database
 from scanner.scanner import ScreenshotScanner
 from ocr.extractor import OCRExtractor
 from ocr.categorizer import ScreenshotCategorizer
+from review.review_service import ReviewService
 
 
 class ScreenshotService:
@@ -11,21 +12,17 @@ class ScreenshotService:
     def __init__(self):
 
         self.db = Database()
-
         self.scanner = ScreenshotScanner()
-
         self.ocr = OCRExtractor()
-
         self.categorizer = ScreenshotCategorizer()
+        self.review = ReviewService(self.db)
 
     def process_screenshots(self):
 
         screenshots = self.scanner.scan()
 
         if not screenshots:
-
-            print("No screenshots found.")
-
+            print("\nNo screenshots found.")
             return
 
         inserted = 0
@@ -39,6 +36,7 @@ class ScreenshotService:
 
             filepath = screenshot["filepath"]
 
+            print("=" * 70)
             print(f"[{index}/{len(screenshots)}] {screenshot['filename']}")
 
             try:
@@ -52,26 +50,20 @@ class ScreenshotService:
 
                     skipped += 1
 
-                    print("-" * 60)
-
                     continue
 
                 # OCR
                 ocr_text = self.ocr.extract_text(filepath)
 
-                # Category
+                # Categorize
                 category = self.categorizer.categorize(ocr_text)
 
                 if record:
 
                     self.db.update_ocr_and_category(
-
                         filepath,
-
                         ocr_text,
-
                         category
-
                     )
 
                     updated += 1
@@ -81,17 +73,11 @@ class ScreenshotService:
                 else:
 
                     self.db.insert_screenshot(
-
                         filename=screenshot["filename"],
-
                         filepath=filepath,
-
                         created_at=screenshot["created_at"],
-
                         ocr_text=ocr_text,
-
                         category=category
-
                     )
 
                     inserted += 1
@@ -104,7 +90,10 @@ class ScreenshotService:
 
                     preview = ocr_text.replace("\n", " ")
 
-                    print(f"OCR Preview : {preview[:100]}")
+                    if len(preview) > 100:
+                        preview = preview[:100] + "..."
+
+                    print(f"OCR Preview : {preview}")
 
                 else:
 
@@ -116,34 +105,34 @@ class ScreenshotService:
 
                 print(f"Error       : {e}")
 
-            print("-" * 60)
+        # ---------------- Summary ---------------- #
 
-        print("\n========== SUMMARY ==========\n")
+        print("\n" + "=" * 70)
+        print("SUMMARY")
+        print("=" * 70)
 
         print(f"Total Found : {len(screenshots)}")
-
         print(f"Inserted    : {inserted}")
-
         print(f"Updated     : {updated}")
-
         print(f"Skipped     : {skipped}")
-
         print(f"Failed      : {failed}")
 
-        print("\n========== SCREENSHOTS ==========\n")
+        # ---------------- Database ---------------- #
+
+        print("\n========== DATABASE ==========\n")
 
         rows = self.db.get_all_screenshots()
 
         for row in rows:
 
             print(f"Filename : {row['filename']}")
-
             print(f"Category : {row['category']}")
-
             print(f"Status   : {row['status']}")
+            print("-" * 70)
 
-            print("-" * 60)
+        # ---------------- Review Queue ---------------- #
+
+        self.review.review_pending()
 
     def close(self):
-
         self.db.close()

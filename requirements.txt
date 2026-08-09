@@ -7,3 +7,4 @@ watchdog
 schedule
 plyer
 python-dotenv
+PyQt6

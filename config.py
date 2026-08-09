@@ -1,11 +1,41 @@
+# config.py
+
 from pathlib import Path
-#project root directory
+
+# -------------------------------
+# Project Paths
+# -------------------------------
+
 BASE_DIR = Path(__file__).resolve().parent
-#Database path for storing screenshots and metadata
-DATABASE_PATH = BASE_DIR / "screenshots.db"/"data"
-#screenshot folder path for storing screenshots
+
+DATA_DIR = BASE_DIR / "data"
+DATA_DIR.mkdir(exist_ok=True)
+
+DATABASE_PATH = DATA_DIR / "screenshots.db"
+
+# -------------------------------
+# Screenshot Folder
+# -------------------------------
+
 SCREENSHOT_FOLDER=Path.home()/"OneDrive"/"Pictures"/"Screenshots"
-#allowed file extensions for screenshots
+
+# -------------------------------
+# OCR Settings
+# -------------------------------
+
+OCR_LANGUAGE = ["en"]
+
+# -------------------------------
+# Review Settings
+# -------------------------------
+
+REVIEW_AFTER_DAYS = 7
+
+REMIND_AFTER_DAYS = 3
+
+# -------------------------------
+# Categories
+# -------------------------------
+
+DEFAULT_CATEGORY = "General"
 SUPPORTED_EXTENSIONS = [".png", ".jpg", ".jpeg", ".gif", ".bmp"]
-#cleanup settings
-DELETE_AFTER_DAYS = 7
