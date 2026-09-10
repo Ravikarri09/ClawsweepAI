@@ -1,3 +1,7 @@
+# gui/widgets/image_viewer.py
+
+import os
+
 from PyQt6.QtWidgets import QLabel
 from PyQt6.QtGui import QPixmap
 from PyQt6.QtCore import Qt
@@ -9,64 +13,127 @@ class ImageViewer(QLabel):
 
         super().__init__()
 
-        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.current_pixmap = None
 
-        self.setText("No Screenshot")
+        self.setAlignment(
+            Qt.AlignmentFlag.AlignCenter
+        )
+
+        self.setMinimumSize(400, 300)
 
         self.setStyleSheet("""
-            QLabel{
-
-                background:#1f1f1f;
-
-                border-radius:15px;
-
-                border:1px solid #444;
-
-                color:gray;
-
-                font-size:18px;
-
+            QLabel {
+                background: #f5f5f5;
+                border: none;
+                border-radius: 15px;
+                color: #888;
+                font-size: 16px;
             }
         """)
 
-        self.setMinimumSize(700, 450)
+        self.show_message(
+            "No screenshot loaded"
+        )
 
-        self.current_pixmap = None
+    # =========================================================
+    # LOAD IMAGE
+    # =========================================================
 
-    def load_image(self, image_path):
+    def load_image(self, filepath):
 
-        pixmap = QPixmap(image_path)
-
-        if pixmap.isNull():
-
-            self.setText("Unable to load image")
+        if not filepath:
 
             self.current_pixmap = None
 
-            return
+            self.show_message(
+                "No screenshot selected"
+            )
+
+            return False
+
+        if not os.path.exists(filepath):
+
+            self.current_pixmap = None
+
+            self.show_message(
+                "⚠️ Screenshot not available\n\n"
+                "The file may still be syncing with OneDrive."
+            )
+
+            return False
+
+        pixmap = QPixmap(filepath)
+
+        if pixmap.isNull():
+
+            self.current_pixmap = None
+
+            self.show_message(
+                "⚠️ Unable to load screenshot"
+            )
+
+            return False
 
         self.current_pixmap = pixmap
 
-        self.update_image()
+        self.display_image()
+
+        return True
+
+    # =========================================================
+    # DISPLAY IMAGE
+    # =========================================================
+
+    def display_image(self):
+
+        if self.current_pixmap is None:
+
+            return
+
+        scaled_pixmap = self.current_pixmap.scaled(
+            self.size(),
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation
+        )
+
+        self.setPixmap(
+            scaled_pixmap
+        )
+
+    # =========================================================
+    # HANDLE WINDOW RESIZE
+    # =========================================================
 
     def resizeEvent(self, event):
 
         super().resizeEvent(event)
 
-        if self.current_pixmap:
+        if self.current_pixmap is not None:
 
-            self.update_image()
+            self.display_image()
 
-    def update_image(self):
+    # =========================================================
+    # SHOW MESSAGE
+    # =========================================================
 
-        scaled = self.current_pixmap.scaled(
+    def show_message(self, message):
 
-            self.size(),
+        self.clear()
 
-            Qt.AspectRatioMode.KeepAspectRatio,
+        self.setText(message)
 
-            Qt.TransformationMode.SmoothTransformation
-
+        self.setAlignment(
+            Qt.AlignmentFlag.AlignCenter
         )
 
-        self.setPixmap(scaled)
+    # =========================================================
+    # CLEAR IMAGE
+    # =========================================================
+
+    def clear_image(self):
+
+        self.current_pixmap = None
+
+        self.show_message(
+            "No screenshot loaded"
+        )

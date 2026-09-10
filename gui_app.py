@@ -1,3 +1,5 @@
+# gui_app.py
+
 import sys
 
 from PyQt6.QtWidgets import QApplication
@@ -9,6 +11,8 @@ def main():
 
     app = QApplication(sys.argv)
 
+    app.setApplicationName("ClawSweep")
+
     window = MainWindow()
 
     window.show()
@@ -17,5 +21,4 @@ def main():
 
 
 if __name__ == "__main__":
-
     main()

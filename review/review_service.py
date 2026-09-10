@@ -1,6 +1,7 @@
 # review/review_service.py
 
 import os
+import time
 
 from config import REMIND_AFTER_DAYS
 
@@ -49,11 +50,8 @@ class ReviewService:
     def review_screenshot(
 
         self,
-
         screenshot,
-
         current,
-
         total
 
     ):
@@ -71,6 +69,7 @@ class ReviewService:
         preview = preview.replace("\n", " ")
 
         if len(preview) > 150:
+
             preview = preview[:150] + "..."
 
         print(f"OCR      : {preview}")
@@ -109,18 +108,18 @@ class ReviewService:
 
             elif choice == "S":
 
-                print("Skipped.")
+                print("⏭ Skipped.")
 
                 break
 
             else:
 
-                print("Invalid choice.")
+                print("❌ Invalid choice.")
 
         print("-" * 70)
 
     # ----------------------------------------
-    # Actions
+    # KEEP
     # ----------------------------------------
 
     def keep(self, screenshot):
@@ -135,31 +134,129 @@ class ReviewService:
 
         print("✅ Screenshot marked as KEEP")
 
+    # ----------------------------------------
+    # DELETE
+    # ----------------------------------------
+
     def delete(self, screenshot):
-
+        filepath = screenshot["filepath"]
+        if not os.path.exists(filepath):
+            print("file does not exist")
+            self.db.update_status(
+                filepath,
+                "DELETE"
+            )
+            return True
         try:
+            #removes read-only attribute if it exists
+            os.chmod(filepath,0o666)
+            #windows native delete
+            import ctypes
+            result=ctypes.windll.kernel32.DeleteFileW(filepath)
+            if result:
+                self.db.update_status(
+                    filepath,
+                    "DELETE"
+                )
+                print("🗑 Screenshot deleted successfully.")
+                return True
+            else:
 
-            if os.path.exists(screenshot["filepath"]):
+                error_code = ctypes.GetLastError()
+                print(f"❌ Delete failed with error code: {error_code}")
+                print(f"windows error code: {error_code}")
+                print("the database record was NOT changed.")
+                return False
+        except Exception as e:
+            print(f"❌ Delete failed with exception: {e}")
+            return False
 
-                os.remove(
+        # ------------------------------------
+        # Try deleting multiple times
+        # ------------------------------------
 
-                    screenshot["filepath"]
+        max_attempts = 3
+
+        for attempt in range(1, max_attempts + 1):
+
+            try:
+
+                os.remove(filepath)
+
+                # --------------------------------
+                # Verify deletion
+                # --------------------------------
+
+                if not os.path.exists(filepath):
+
+                    self.db.update_status(
+
+                        filepath,
+
+                        "DELETE"
+
+                    )
+
+                    print("🗑 Screenshot deleted successfully.")
+
+                    return
+
+            except PermissionError:
+
+                print(
+                    f"⚠️ Delete attempt "
+                    f"{attempt}/{max_attempts}: "
+                    f"Access denied."
+                )
+
+                if attempt < max_attempts:
+
+                    print("⏳ Retrying...")
+
+                    time.sleep(1)
+
+            except FileNotFoundError:
+
+                self.db.update_status(
+
+                    filepath,
+
+                    "DELETE"
 
                 )
 
-            self.db.update_status(
+                print("🗑 Screenshot was already deleted.")
 
-                screenshot["filepath"],
+                return
 
-                "DELETE"
+            except Exception as e:
 
-            )
+                print(
+                    f"❌ Delete failed : {e}"
+                )
 
-            print("🗑 Screenshot deleted.")
+                return
 
-        except Exception as e:
+        # ------------------------------------
+        # All attempts failed
+        # ------------------------------------
 
-            print(f"Delete failed : {e}")
+        print(
+            "\n❌ Unable to delete the screenshot."
+        )
+
+        print(
+            "The file may be locked by "
+            "OneDrive or another application."
+        )
+
+        print(
+            "The database record was NOT changed."
+        )
+
+    # ----------------------------------------
+    # REMIND LATER
+    # ----------------------------------------
 
     def remind(self, screenshot):
 
@@ -167,7 +264,7 @@ class ReviewService:
 
             screenshot["filepath"],
 
-            REMIND_AFTER_DAYS
+            
 
         )
 
