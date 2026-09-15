@@ -8,3 +8,5 @@ schedule
 plyer
 python-dotenv
 PyQt6
+fastapi
+uvicorn
