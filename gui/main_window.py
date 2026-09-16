@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import (
     QFrame,
 )
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, QTimer
 
 from gui.controller import GUIController
 from gui.widgets.image_viewer import ImageViewer
@@ -22,17 +22,48 @@ class MainWindow(QMainWindow):
 
         super().__init__()
 
+        # =====================================================
+        # WINDOW
+        # =====================================================
+
         self.setWindowTitle("ClawSweep")
 
         self.resize(1300, 800)
 
+        # =====================================================
+        # CONTROLLER
+        # =====================================================
+
         self.controller = GUIController()
+
+        # =====================================================
+        # UI
+        # =====================================================
 
         self.setup_ui()
 
         self.load_current_screenshot()
 
         self.update_statistics()
+
+        # =====================================================
+        # AUTOMATIC API REFRESH
+        # =====================================================
+
+        self.refresh_timer = QTimer(self)
+
+        self.refresh_timer.timeout.connect(
+            self.auto_refresh
+        )
+
+        # Check API/database every 5 seconds.
+        #
+        # This does NOT perform OCR or image processing.
+        # It only checks the pending-review list and statistics.
+
+        self.refresh_timer.start(5000)
+
+        self.update_api_status()
 
     # =========================================================
     # SETUP UI
@@ -96,7 +127,7 @@ class MainWindow(QMainWindow):
         header_layout.addStretch()
 
         self.monitoring_label = QLabel(
-            "● Ready"
+            "● Checking API..."
         )
 
         self.monitoring_label.setStyleSheet("""
@@ -126,17 +157,17 @@ class MainWindow(QMainWindow):
             "0"
         )
 
-        self.pending_card,self.pending_value = self.create_stat_card(
+        self.pending_card, self.pending_value = self.create_stat_card(
             "To Review",
             "0"
         )
 
-        self.kept_card,self.kept_value = self.create_stat_card(
+        self.kept_card, self.kept_value = self.create_stat_card(
             "Kept",
             "0"
         )
 
-        self.deleted_card,self.deleted_value = self.create_stat_card(
+        self.deleted_card, self.deleted_value = self.create_stat_card(
             "Deleted",
             "0"
         )
@@ -242,7 +273,9 @@ class MainWindow(QMainWindow):
             20
         )
 
-        # Category
+        # -----------------------------------------------------
+        # CATEGORY
+        # -----------------------------------------------------
 
         category_title = QLabel(
             "CATEGORY"
@@ -267,7 +300,9 @@ class MainWindow(QMainWindow):
             }
         """)
 
-        # Date
+        # -----------------------------------------------------
+        # DATE
+        # -----------------------------------------------------
 
         date_title = QLabel(
             "CREATED"
@@ -285,7 +320,9 @@ class MainWindow(QMainWindow):
             "—"
         )
 
-        # Status
+        # -----------------------------------------------------
+        # STATUS
+        # -----------------------------------------------------
 
         status_title = QLabel(
             "STATUS"
@@ -303,7 +340,9 @@ class MainWindow(QMainWindow):
             "—"
         )
 
+        # -----------------------------------------------------
         # OCR
+        # -----------------------------------------------------
 
         ocr_title = QLabel(
             "OCR PREVIEW"
@@ -329,7 +368,9 @@ class MainWindow(QMainWindow):
             }
         """)
 
-        # Add widgets
+        # -----------------------------------------------------
+        # ADD WIDGETS
+        # -----------------------------------------------------
 
         info_layout.addWidget(
             category_title
@@ -511,6 +552,7 @@ class MainWindow(QMainWindow):
         """)
 
         layout = QVBoxLayout()
+
         layout.setContentsMargins(
             15,
             15,
@@ -526,7 +568,7 @@ class MainWindow(QMainWindow):
             QLabel {
                 color: #777777;
                 font-size: 13px;
-                border:none;
+                border: none;
                 background: transparent;
             }
         """)
@@ -534,6 +576,7 @@ class MainWindow(QMainWindow):
         value_label = QLabel(
             value
         )
+
         value_label.setAlignment(
             Qt.AlignmentFlag.AlignLeft |
             Qt.AlignmentFlag.AlignCenter
@@ -544,7 +587,7 @@ class MainWindow(QMainWindow):
                 color: #222222;
                 font-size: 28px;
                 font-weight: bold;
-                border:none;
+                border: none;
                 background: transparent;
             }
         """)
@@ -561,7 +604,144 @@ class MainWindow(QMainWindow):
             layout
         )
 
-        return frame,value_label
+        return frame, value_label
+
+    # =========================================================
+    # API STATUS
+    # =========================================================
+
+    def update_api_status(self):
+
+        if self.controller.is_api_connected():
+
+            self.monitoring_label.setText(
+                "● API Connected"
+            )
+
+            self.monitoring_label.setStyleSheet("""
+                QLabel {
+                    font-size: 14px;
+                    font-weight: bold;
+                    padding: 8px 14px;
+                    color: #228B22;
+                }
+            """)
+
+        else:
+
+            self.monitoring_label.setText(
+                "● API Offline"
+            )
+
+            self.monitoring_label.setStyleSheet("""
+                QLabel {
+                    font-size: 14px;
+                    font-weight: bold;
+                    padding: 8px 14px;
+                    color: #cc3333;
+                }
+            """)
+
+    # =========================================================
+    # AUTOMATIC REFRESH
+    # =========================================================
+
+    def auto_refresh(self):
+
+        # Remember the screenshot currently displayed.
+        current = self.controller.get_current_screenshot()
+
+        current_filepath = None
+
+        if current is not None:
+
+            current_filepath = current["filepath"]
+
+        # -----------------------------------------------------
+        # Ask FastAPI for latest pending reviews.
+        # -----------------------------------------------------
+
+        success = self.controller.refresh_pending(
+            preserve_current=True
+        )
+
+        # -----------------------------------------------------
+        # API connection failed.
+        # -----------------------------------------------------
+
+        if not success:
+
+            self.update_api_status()
+
+            self.statusBar().showMessage(
+                "❌ Cannot connect to ClawSweep API"
+            )
+
+            return
+
+        # -----------------------------------------------------
+        # API connected.
+        # -----------------------------------------------------
+
+        self.update_api_status()
+
+        # -----------------------------------------------------
+        # Update statistics.
+        # -----------------------------------------------------
+
+        self.update_statistics()
+
+        # -----------------------------------------------------
+        # Determine whether the currently displayed
+        # screenshot changed.
+        # -----------------------------------------------------
+
+        new_current = self.controller.get_current_screenshot()
+
+        new_filepath = None
+
+        if new_current is not None:
+
+            new_filepath = new_current["filepath"]
+
+        # -----------------------------------------------------
+        # Only reload the image if necessary.
+        #
+        # This prevents the GUI from reloading the same
+        # screenshot every 5 seconds.
+        # -----------------------------------------------------
+
+        if current_filepath != new_filepath:
+
+            self.load_current_screenshot()
+
+        elif new_current is None:
+
+            self.load_current_screenshot()
+
+        # -----------------------------------------------------
+        # Update queue title even if the current screenshot
+        # hasn't changed.
+        # -----------------------------------------------------
+
+        if self.controller.pending:
+
+            current_number = (
+                self.controller.current_index + 1
+            )
+
+            total = len(
+                self.controller.pending
+            )
+
+            self.review_title.setText(
+                f"Screenshots ready for review "
+                f"({current_number} / {total})"
+            )
+
+        else:
+
+            self.show_empty_state()
 
     # =========================================================
     # LOAD CURRENT SCREENSHOT
@@ -582,11 +762,39 @@ class MainWindow(QMainWindow):
 
         filepath = screenshot["filepath"]
 
+        # -----------------------------------------------------
+        # Check that the file still exists.
+        # -----------------------------------------------------
+
+        if not filepath:
+
+            self.show_empty_state()
+
+            return
+
+        if not __import__("os").path.exists(filepath):
+
+            self.statusBar().showMessage(
+                "⚠ Screenshot file no longer exists"
+            )
+
+            self.controller.remove_current_from_queue()
+
+            self.load_current_screenshot()
+
+            return
+
+        # -----------------------------------------------------
+        # IMAGE
+        # -----------------------------------------------------
+
         self.image_viewer.load_image(
             filepath
         )
 
-        # Category
+        # -----------------------------------------------------
+        # CATEGORY
+        # -----------------------------------------------------
 
         category = (
             screenshot["category"]
@@ -597,19 +805,25 @@ class MainWindow(QMainWindow):
             category
         )
 
-        # Date
+        # -----------------------------------------------------
+        # DATE
+        # -----------------------------------------------------
 
         self.date_label.setText(
             screenshot["created_at"]
         )
 
-        # Status
+        # -----------------------------------------------------
+        # STATUS
+        # -----------------------------------------------------
 
         self.status_label.setText(
             screenshot["status"]
         )
 
+        # -----------------------------------------------------
         # OCR
+        # -----------------------------------------------------
 
         ocr_text = (
             screenshot["ocr_text"]
@@ -627,7 +841,9 @@ class MainWindow(QMainWindow):
             ocr_text
         )
 
-        # Progress
+        # -----------------------------------------------------
+        # PROGRESS
+        # -----------------------------------------------------
 
         current = (
             self.controller.current_index + 1
@@ -646,8 +862,32 @@ class MainWindow(QMainWindow):
             "Screenshot loaded"
         )
 
+        # -----------------------------------------------------
+        # NAVIGATION
+        # -----------------------------------------------------
+
         self.previous_button.setEnabled(
             current > 1
+        )
+
+        self.next_button.setEnabled(
+            current < total
+        )
+
+        # -----------------------------------------------------
+        # REVIEW BUTTONS
+        # -----------------------------------------------------
+
+        self.keep_button.setEnabled(
+            True
+        )
+
+        self.delete_button.setEnabled(
+            True
+        )
+
+        self.remind_button.setEnabled(
+            True
         )
 
     # =========================================================
@@ -758,6 +998,12 @@ class MainWindow(QMainWindow):
 
             self.load_current_screenshot()
 
+        else:
+
+            self.statusBar().showMessage(
+                "❌ Could not keep screenshot"
+            )
+
     # =========================================================
     # DELETE
     # =========================================================
@@ -806,6 +1052,12 @@ class MainWindow(QMainWindow):
 
             self.load_current_screenshot()
 
+        else:
+
+            self.statusBar().showMessage(
+                "❌ Could not postpone screenshot"
+            )
+
     # =========================================================
     # UPDATE STATISTICS
     # =========================================================
@@ -815,25 +1067,29 @@ class MainWindow(QMainWindow):
         stats = self.controller.get_statistics()
 
         self.total_value.setText(
-        str(stats["total"])
+            str(stats["total"])
         )
 
         self.pending_value.setText(
-        str(stats["pending"])
+            str(stats["pending"])
         )
 
         self.kept_value.setText(
-        str(stats["kept"])
+            str(stats["kept"])
         )
 
         self.deleted_value.setText(
-        str(stats["deleted"])
+            str(stats["deleted"])
         )
 
-        # Force the labels to repaint immediately
+        # Force labels to repaint immediately.
+
         self.total_value.repaint()
+
         self.pending_value.repaint()
+
         self.kept_value.repaint()
+
         self.deleted_value.repaint()
 
     # =========================================================
@@ -841,6 +1097,13 @@ class MainWindow(QMainWindow):
     # =========================================================
 
     def closeEvent(self, event):
+
+        if hasattr(
+            self,
+            "refresh_timer"
+        ):
+
+            self.refresh_timer.stop()
 
         self.controller.close()
 
