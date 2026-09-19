@@ -107,6 +107,16 @@ class Database:
             idx_screenshots_perceptual_hash
             ON screenshots(perceptual_hash)
         """)
+        self.cursor.execute("""
+    CREATE TABLE IF NOT EXISTS notification_log(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        notification_type TEXT NOT NULL,
+        notification_date TEXT NOT NULL,
+        pending_count INTEGER NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(notification_type, notification_date)
+    )
+""")
 
         self.connection.commit()
 
@@ -579,6 +589,54 @@ class Database:
     ))
 
         self.connection.commit()
+    def was_notified_today(self, notification_type="REVIEW"):
+        today = datetime.now().strftime("%Y-%m-%d")
+
+        self.cursor.execute("""
+        SELECT 1
+        FROM notification_log
+        WHERE notification_type = ?
+        AND notification_date = ?
+        LIMIT 1
+    """, (notification_type, today))
+
+        return self.cursor.fetchone() is not None
+
+
+    def record_notification(
+        self,
+        pending_count,
+        notification_type="REVIEW"):
+        today = datetime.now().strftime("%Y-%m-%d")
+        try:
+
+            self.cursor.execute("""
+            INSERT INTO notification_log(
+                notification_type,
+                notification_date,
+                pending_count
+            )
+            VALUES (?, ?, ?)
+        """, (notification_type,today,pending_count))
+
+            self.connection.commit()
+
+            return True
+
+        except sqlite3.IntegrityError:
+        
+            self.connection.rollback()
+            return False
+    def get_latest_screenshot(self):
+
+        self.cursor.execute("""
+        SELECT *
+        FROM screenshots
+        ORDER BY created_on DESC, id DESC
+        LIMIT 1
+    """)
+
+        return self.cursor.fetchone()
     def close(self):
 
         if self.connection:

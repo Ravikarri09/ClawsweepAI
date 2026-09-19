@@ -1,4 +1,4 @@
-# gui/main_window.py
+
 
 from PyQt6.QtWidgets import (
     QMainWindow,
@@ -11,6 +11,7 @@ from PyQt6.QtWidgets import (
 )
 
 from PyQt6.QtCore import Qt, QTimer
+import os
 
 from gui.controller import GUIController
 from gui.widgets.image_viewer import ImageViewer
@@ -35,6 +36,8 @@ class MainWindow(QMainWindow):
         # =====================================================
 
         self.controller = GUIController()
+        self.display_mode = "latest"
+        self.latest_filepath = None
 
         # =====================================================
         # UI
@@ -42,7 +45,7 @@ class MainWindow(QMainWindow):
 
         self.setup_ui()
 
-        self.load_current_screenshot()
+        self.load_latest_screenshot()
 
         self.update_statistics()
 
@@ -648,112 +651,153 @@ class MainWindow(QMainWindow):
 
     def auto_refresh(self):
 
-        # Remember the screenshot currently displayed.
-        current = self.controller.get_current_screenshot()
-
-        current_filepath = None
-
-        if current is not None:
-
-            current_filepath = current["filepath"]
-
-        # -----------------------------------------------------
-        # Ask FastAPI for latest pending reviews.
-        # -----------------------------------------------------
-
         success = self.controller.refresh_pending(
             preserve_current=True
         )
 
-        # -----------------------------------------------------
-        # API connection failed.
-        # -----------------------------------------------------
-
         if not success:
-
             self.update_api_status()
-
             self.statusBar().showMessage(
                 "❌ Cannot connect to ClawSweep API"
             )
-
             return
 
-        # -----------------------------------------------------
-        # API connected.
-        # -----------------------------------------------------
-
         self.update_api_status()
-
-        # -----------------------------------------------------
-        # Update statistics.
-        # -----------------------------------------------------
-
         self.update_statistics()
 
         # -----------------------------------------------------
-        # Determine whether the currently displayed
-        # screenshot changed.
+        # LATEST MODE
+        # -----------------------------------------------------
+        # Only refresh the displayed image automatically when
+        # the user is currently looking at Latest.
+        # Never interrupt an active review.
         # -----------------------------------------------------
 
-        new_current = self.controller.get_current_screenshot()
+        if self.display_mode == "latest":
 
-        new_filepath = None
+            latest = self.controller.get_latest_screenshot()
 
-        if new_current is not None:
+            if latest:
 
-            new_filepath = new_current["filepath"]
+                filepath = latest.get("filepath")
 
-        # -----------------------------------------------------
-        # Only reload the image if necessary.
-        #
-        # This prevents the GUI from reloading the same
-        # screenshot every 5 seconds.
-        # -----------------------------------------------------
+                if filepath and filepath != self.latest_filepath:
+                    self.load_latest_screenshot()
 
-        if current_filepath != new_filepath:
+            elif self.latest_filepath is None:
+                self.show_empty_state()
 
-            self.load_current_screenshot()
-
-        elif new_current is None:
-
-            self.load_current_screenshot()
-
-        # -----------------------------------------------------
-        # Update queue title even if the current screenshot
-        # hasn't changed.
-        # -----------------------------------------------------
-
-        if self.controller.pending:
-
-            current_number = (
-                self.controller.current_index + 1
+            # Keep the review count visible on the Next button.
+            self.next_button.setEnabled(
+                len(self.controller.pending) > 0
             )
 
-            total = len(
-                self.controller.pending
-            )
+            self.previous_button.setEnabled(False)
+            self.keep_button.setEnabled(False)
+            self.delete_button.setEnabled(False)
+            self.remind_button.setEnabled(False)
 
             self.review_title.setText(
-                f"Screenshots ready for review "
-                f"({current_number} / {total})"
+                "📸 Latest Screenshot"
             )
+
+        # -----------------------------------------------------
+        # REVIEW MODE
+        # -----------------------------------------------------
 
         else:
 
-            self.show_empty_state()
+            current = self.controller.get_current_screenshot()
 
+            if current is not None:
+                self.load_current_screenshot()
+            else:
+                self.load_latest_screenshot()
+
+    # =========================================================
+    # =========================================================
+    # LOAD LATEST SCREENSHOT
+    # =========================================================
+
+    def load_latest_screenshot(self):
+
+        screenshot = self.controller.get_latest_screenshot()
+
+        if screenshot is None:
+            self.latest_filepath = None
+            self.show_empty_state()
+            return
+
+        filepath = screenshot.get("filepath")
+
+        if not filepath:
+            self.latest_filepath = None
+            self.show_empty_state()
+            return
+
+        if not os.path.exists(filepath):
+            self.statusBar().showMessage(
+                "⚠ Screenshot file no longer exists"
+            )
+            return
+
+        self.display_mode = "latest"
+        self.latest_filepath = filepath
+
+        self.image_viewer.load_image(filepath)
+
+        self.category_label.setText(
+            str(screenshot.get("category") or "Uncategorized")
+        )
+
+        self.date_label.setText(
+            str(screenshot.get("created_at") or "Unknown")
+        )
+
+        self.status_label.setText(
+            str(screenshot.get("status") or "Unknown")
+        )
+
+        ocr_text = screenshot.get(
+            "ocr_text"
+        ) or "No text detected."
+
+        ocr_text = str(ocr_text)
+
+        if len(ocr_text) > 600:
+            ocr_text = ocr_text[:600] + "..."
+
+        self.ocr_label.setText(ocr_text)
+
+        self.review_title.setText(
+            "📸 Latest Screenshot"
+        )
+
+        # Latest screenshot is not automatically a review item.
+        self.previous_button.setEnabled(False)
+        self.next_button.setEnabled(bool(self.controller.pending))
+        self.keep_button.setEnabled(False)
+        self.delete_button.setEnabled(False)
+        self.remind_button.setEnabled(False)
+
+        self.statusBar().showMessage(
+            "Latest screenshot loaded"
+        )
+
+    # =========================================================
     # =========================================================
     # LOAD CURRENT SCREENSHOT
     # =========================================================
-
+    
     def load_current_screenshot(self):
+
+        self.display_mode = "review"
 
         screenshot = (
             self.controller
             .get_current_screenshot()
         )
-
+        
         if screenshot is None:
 
             self.show_empty_state()
@@ -796,49 +840,42 @@ class MainWindow(QMainWindow):
         # CATEGORY
         # -----------------------------------------------------
 
-        category = (
-            screenshot["category"]
-            or "Uncategorized"
-        )
+        category = screenshot.get("category", "Unknown")
 
         self.category_label.setText(
-            category
+            str(category)
         )
 
         # -----------------------------------------------------
         # DATE
         # -----------------------------------------------------
-
+        created_at = screenshot.get("created_at", "Unknown")
         self.date_label.setText(
-            screenshot["created_at"]
+            str(created_at)
         )
 
         # -----------------------------------------------------
         # STATUS
         # -----------------------------------------------------
-
+        status=screenshot.get("status", "Unknown")
         self.status_label.setText(
-            screenshot["status"]
+            str(status)
         )
 
         # -----------------------------------------------------
         # OCR
         # -----------------------------------------------------
 
-        ocr_text = (
-            screenshot["ocr_text"]
-            or "No text detected."
-        )
+        ocr_text =screenshot.get("ocr_text", "No OCR text available.")
 
-        if len(ocr_text) > 600:
+        if len(str(ocr_text)) > 600:
 
-            ocr_text = (
-                ocr_text[:600]
-                + "..."
-            )
+            ocr_text = str(ocr_text[:600]) + "..."
+                
+            
 
         self.ocr_label.setText(
-            ocr_text
+            str(ocr_text)
         )
 
         # -----------------------------------------------------
@@ -896,56 +933,42 @@ class MainWindow(QMainWindow):
 
     def show_empty_state(self):
 
-        self.category_label.setText(
-            "—"
-        )
+        self.latest_filepath = None
 
-        self.date_label.setText(
-            "—"
-        )
-
-        self.status_label.setText(
-            "Nothing to review"
-        )
-
+        self.category_label.setText("—")
+        self.date_label.setText("—")
+        self.status_label.setText("No screenshot")
         self.ocr_label.setText(
-            "🎉 You have no screenshots "
-            "waiting for review."
+            "No screenshots have been processed yet."
         )
 
-        self.review_title.setText(
-            "You're all caught up!"
-        )
+        if self.controller.pending:
+            self.review_title.setText(
+                f"🧹 {len(self.controller.pending)} screenshot(s) ready for review"
+            )
+        else:
+            self.review_title.setText(
+                "📸 No screenshots available"
+            )
 
-        self.previous_button.setEnabled(
-            False
-        )
-
-        self.next_button.setEnabled(
-            False
-        )
-
-        self.keep_button.setEnabled(
-            False
-        )
-
-        self.delete_button.setEnabled(
-            False
-        )
-
-        self.remind_button.setEnabled(
-            False
-        )
+        self.previous_button.setEnabled(False)
+        self.next_button.setEnabled(bool(self.controller.pending))
+        self.keep_button.setEnabled(False)
+        self.delete_button.setEnabled(False)
+        self.remind_button.setEnabled(False)
 
         self.statusBar().showMessage(
-            "No screenshots pending review"
+            "No latest screenshot available"
         )
 
+    # =========================================================
     # =========================================================
     # NEXT
     # =========================================================
 
     def next_screenshot(self):
+
+        self.display_mode = "review"
 
         screenshot = (
             self.controller
@@ -965,6 +988,8 @@ class MainWindow(QMainWindow):
     # =========================================================
 
     def previous_screenshot(self):
+
+        self.display_mode = "review"
 
         screenshot = (
             self.controller
@@ -995,8 +1020,15 @@ class MainWindow(QMainWindow):
             )
 
             self.update_statistics()
+            self.controller.refresh_pending(
+                preserve_current=True
+            )
 
-            self.load_current_screenshot()
+            if self.controller.pending:
+                self.display_mode = "review"
+                self.load_current_screenshot()
+            else:
+                self.load_latest_screenshot()
 
         else:
 
@@ -1022,8 +1054,15 @@ class MainWindow(QMainWindow):
             )
 
             self.update_statistics()
+            self.controller.refresh_pending(
+                preserve_current=True
+            )
 
-            self.load_current_screenshot()
+            if self.controller.pending:
+                self.display_mode = "review"
+                self.load_current_screenshot()
+            else:
+                self.load_latest_screenshot()
 
         else:
 
@@ -1049,8 +1088,15 @@ class MainWindow(QMainWindow):
             )
 
             self.update_statistics()
+            self.controller.refresh_pending(
+                preserve_current=True
+            )
 
-            self.load_current_screenshot()
+            if self.controller.pending:
+                self.display_mode = "review"
+                self.load_current_screenshot()
+            else:
+                self.load_latest_screenshot()
 
         else:
 

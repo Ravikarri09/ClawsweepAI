@@ -31,7 +31,7 @@ OCR_LANGUAGE = ["en"]
 
 REVIEW_AFTER_DAYS = 7
 
-REMIND_AFTER_DAYS = 3
+REMIND_AFTER_DAYS = None
 
 # -------------------------------
 # Categories

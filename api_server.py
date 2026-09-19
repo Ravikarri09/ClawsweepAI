@@ -205,7 +205,49 @@ def process_screenshot(request: ScreenshotRequest):
                 detail=str(e)
             )
 
+# ============================================================
+# LATEST SCREENSHOT
+# ============================================================
 
+@app.get("/latest")
+def get_latest_screenshot():
+
+    with processing_lock:
+
+        try:
+
+            # Get the most recently created screenshot
+            row = service.db.get_latest_screenshot()
+
+            if not row:
+                return {
+                    "success": True,
+                    "screenshot": None
+                }
+
+            return {
+                "success": True,
+                "screenshot": {
+                    "id": row["id"],
+                    "filename": row["filename"],
+                    "filepath": row["filepath"],
+                    "created_at": row["created_at"],
+                    "category": row["category"],
+                    "ocr_text": row["ocr_text"] or "",
+                    "status": row["status"],
+                    "review_after": row["review_after"],
+                    "last_prompted": row["last_prompted"]
+                }
+            }
+
+        except Exception as e:
+
+            print(f"❌ Latest screenshot error: {e}")
+
+            raise HTTPException(
+                status_code=500,
+                detail=str(e)
+            )
 # ============================================================
 # REVIEW AUTOMATION
 # ============================================================
@@ -252,8 +294,8 @@ def activate_reviews():
 def notify_reviews():
 
     """
-    Send a Windows notification when screenshots
-    are waiting for review.
+    Send one Windows notification per day when
+    screenshots are waiting for review.
     """
 
     with processing_lock:
@@ -273,9 +315,37 @@ def notify_reviews():
                     "message": "No screenshots waiting for review."
                 }
 
+            # ------------------------------------------------
+            # Prevent duplicate notification on same day
+            # ------------------------------------------------
+
+            if service.db.was_notified_today("REVIEW"):
+
+                return {
+                    "success": True,
+                    "notified": False,
+                    "pending_count": pending_count,
+                    "message": "Review notification already sent today."
+                }
+
+            # ------------------------------------------------
+            # Send Windows notification
+            # ------------------------------------------------
+
             notified = send_review_notification(
                 pending_count
             )
+
+            # ------------------------------------------------
+            # Record successful notification
+            # ------------------------------------------------
+
+            if notified:
+
+                service.db.record_notification(
+                    pending_count,
+                    "REVIEW"
+                )
 
             return {
                 "success": notified,
