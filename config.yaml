@@ -1,0 +1,67 @@
+# Empty discovers Windows Screenshots / redirected Pictures. Paths relative to this file.
+screenshot_directory: null
+garbage_directory: Garbage
+data_directory: data
+model_directory: models
+dry_run: true
+ocr_languages: [en]
+semantic_model: sentence-transformers/all-MiniLM-L6-v2
+classification_threshold: 0.42
+phash_distance: 5
+semantic_threshold: 0.96
+text_threshold: 0.98
+combined_threshold: 0.94
+dimension_ratio: 0.95
+duplicate_weights: {visual: 0.60, semantic: 0.30, text: 0.10}
+# Explicit example: [{category: General, filename_glob: 'temp_*', retention_days: 7}]
+temporary_rules: []
+grace_seconds: 21600
+reminder_interval_seconds: 3600
+final_reminder_seconds: 900
+restart_grace_seconds: 3600
+max_deletion_retries: 3
+deletion_retry_seconds: 60
+poll_seconds: 5
+rescan_seconds: 60
+file_ready_timeout: 60
+stability_seconds: 1
+recycle_bin: true
+allow_permanent_deletion: false
+logging_level: INFO
+categories:
+  Coding:
+    description: 'Software programming source code, Python functions, GitHub repositories, developer tutorials and version control.'
+    keywords: [python, javascript, github, programming, function, import, return, vscode, repository, 'def ', 'git commit']
+  Education:
+    description: 'Academic lecture slides, study notes, university assignments, exam questions, learning and courses.'
+    keywords: [lecture, exam, assignment, university, semester, academic, quiz, marks, theorem, course]
+  Documents:
+    description: 'Official documents, certificates, resumes, application forms, identity documents and letters.'
+    keywords: [certificate, resume, curriculum vitae, official, signature, passport, application form, letter]
+  Finance:
+    description: 'Financial payment receipts, bank transfers, invoices, transactions, account statements and money.'
+    keywords: [invoice, receipt, payment, transaction, bank, upi, credited, debited, balance, account]
+  Shopping:
+    description: 'Online shopping product listings, shopping carts, purchases, discounts, orders and delivery.'
+    keywords: [amazon, flipkart, cart, buy now, product, discount, shopping, delivery, checkout]
+  Social Media:
+    description: 'Social network feeds, public posts, profiles, comments, likes and followers.'
+    keywords: [instagram, facebook, reddit, followers, likes, retweet, social media]
+  Conversations:
+    description: 'Private chat conversations, WhatsApp messages, Telegram messaging and direct messages.'
+    keywords: [whatsapp, telegram, messenger, conversation, message, typing, last seen, chat]
+  Errors:
+    description: 'Terminal errors, exceptions, failure diagnostics, stack traces, tracebacks and crash messages.'
+    keywords: [traceback, exception, error, stack trace, failed, syntaxerror, typeerror, crash, fatal]
+  Entertainment:
+    description: 'Movies, television, music, video streaming, games, comedy and entertainment.'
+    keywords: [netflix, movie, spotify, music, game, episode, streaming, cinema]
+  Travel:
+    description: 'Travel itineraries, flight tickets, hotel reservations, boarding passes, maps and trips.'
+    keywords: [flight, boarding, itinerary, hotel, airport, reservation, travel, departure]
+  Work:
+    description: 'Work meetings, business planning, project tasks, office communication and team schedules.'
+    keywords: [meeting, agenda, teams, zoom, deadline, business, project plan, minutes]
+  General:
+    description: 'Unclassified screenshots, images with little text and miscellaneous visual information.'
+    keywords: []

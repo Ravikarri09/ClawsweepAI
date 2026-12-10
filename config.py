@@ -1,41 +1,7 @@
-# config.py
+"""Compatibility exports; new code uses core.config.Config."""
+from core.config import BASE_DIR, Config, EXTENSIONS, discover_screenshots
 
-from pathlib import Path
-
-# -------------------------------
-# Project Paths
-# -------------------------------
-
-BASE_DIR = Path(__file__).resolve().parent
-
-DATA_DIR = BASE_DIR / "data"
-DATA_DIR.mkdir(exist_ok=True)
-
-DATABASE_PATH = DATA_DIR / "screenshots.db"
-
-# -------------------------------
-# Screenshot Folder
-# -------------------------------
-
-SCREENSHOT_FOLDER=Path.home()/"OneDrive"/"Pictures"/"Screenshots"
-
-# -------------------------------
-# OCR Settings
-# -------------------------------
-
-OCR_LANGUAGE = ["en"]
-
-# -------------------------------
-# Review Settings
-# -------------------------------
-
-REVIEW_AFTER_DAYS = 7
-
-REMIND_AFTER_DAYS = None
-
-# -------------------------------
-# Categories
-# -------------------------------
-
-DEFAULT_CATEGORY = "General"
-SUPPORTED_EXTENSIONS = [".png", ".jpg", ".jpeg", ".gif", ".bmp"]
+SCREENSHOT_FOLDER = discover_screenshots()
+SUPPORTED_EXTENSIONS = sorted(EXTENSIONS)
+DATABASE_PATH = BASE_DIR / 'data' / 'screenshots.db'
+DEFAULT_CATEGORY = 'General'

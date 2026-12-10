@@ -1,23 +1,24 @@
-# ocr/extractor.py
-
-import easyocr
+"""CPU OCR with explicit offline model provisioning and Unicode path support."""
+import logging
+import numpy as np
+from PIL import Image, ImageOps
 
 
 class OCRExtractor:
-
-    def __init__(self):
-        print("Loading EasyOCR model... (first run may take a minute)")
-        self.reader = easyocr.Reader(['en'], gpu=False)
+    def __init__(self, config, download=False):
+        import easyocr
+        storage = config._path(config['model_directory']) / 'easyocr'
+        self.reader = easyocr.Reader(config['ocr_languages'], gpu=False,
+                                     model_storage_directory=str(storage),
+                                     user_network_directory=str(storage / 'user_network'),
+                                     download_enabled=download, verbose=False)
 
     def extract_text(self, image_path):
-
         try:
-            results = self.reader.readtext(image_path)
-
-            text = " ".join([result[1] for result in results])
-
-            return text.strip()
-
-        except Exception as e:
-            print(f"OCR Error: {e}")
-            return ""
+            with Image.open(image_path) as image:
+                pixels = np.array(ImageOps.exif_transpose(image).convert('RGB'))
+            # Preserve line structure so code changes can be compared conservatively.
+            return '\n'.join(self.reader.readtext(pixels, detail=0, paragraph=False))
+        except Exception:
+            logging.getLogger('clawsweep.ocr').warning('OCR unavailable for one image; preserving in General')
+            return ''

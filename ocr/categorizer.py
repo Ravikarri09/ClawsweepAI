@@ -1,120 +1,33 @@
-# ocr/categorizer.py
+"""Keyword evidence blended with local category-description embeddings."""
+import re
+import unicodedata
+from processing.semantic_engine import cosine
+
+
+def normalize(text):
+    return ' '.join(unicodedata.normalize('NFKC', text or '').casefold().split())
+
 
 class ScreenshotCategorizer:
+    def __init__(self, config, semantic):
+        self.config = config
+        self.semantic = semantic
+        self.descriptions = {name: semantic.encode(spec['description']) for name, spec in config.categories.items() if name != 'General'}
 
-    def __init__(self):
-
-        self.categories = {
-
-            "Programming": [
-                "python",
-                "java",
-                "javascript",
-                "c++",
-                "traceback",
-                "exception",
-                "error",
-                "github",
-                "git",
-                "leetcode",
-                "codeforces",
-                "vscode",
-                "visual studio",
-                "terminal",
-                "cmd",
-                "pip",
-                "import",
-                "function",
-                "class",
-                "def",
-                "return"
-            ],
-
-            "Assignment": [
-                "assignment",
-                "question",
-                "semester",
-                "marks",
-                "exam",
-                "quiz",
-                "university",
-                "college",
-                "submission",
-                "project"
-            ],
-
-            "Meeting": [
-                "zoom",
-                "google meet",
-                "meet",
-                "microsoft teams",
-                "teams",
-                "participants",
-                "meeting"
-            ],
-
-            "Chat": [
-                "whatsapp",
-                "telegram",
-                "discord",
-                "messenger",
-                "chat",
-                "message"
-            ],
-
-            "Payment": [
-                "invoice",
-                "receipt",
-                "payment",
-                "upi",
-                "credited",
-                "debited",
-                "transaction",
-                "bank"
-            ],
-
-            "Shopping": [
-                "amazon",
-                "flipkart",
-                "order",
-                "cart",
-                "buy now",
-                "delivery"
-            ],
-
-            "Document": [
-                "pdf",
-                "document",
-                "chapter",
-                "page",
-                "table",
-                "figure"
-            ]
-        }
-
-    def categorize(self, text):
-
-        if not text:
-            return "Uncategorized"
-
-        text = text.lower()
-
+    def classify(self, text, embedding=None):
+        text = normalize(text)
+        if len(re.findall(r'\w+', text)) < 3:
+            return 'General', 0.0
+        if embedding is None:
+            embedding = self.semantic.encode(text)
         scores = {}
-
-        for category, keywords in self.categories.items():
-
-            score = 0
-
-            for keyword in keywords:
-
-                if keyword in text:
-                    score += 1
-
-            scores[category] = score
-
-        best_category = max(scores, key=scores.get)
-
-        if scores[best_category] == 0:
-            return "General"
-
-        return best_category
+        for name, description in self.descriptions.items():
+            hits = sum(bool(re.search(r'(?<!\w)' + re.escape(normalize(word)) + r'(?!\w)', text))
+                       for word in self.config.categories[name]['keywords'])
+            keyword = min(1.0, hits / 3)
+            similarity = max(0.0, cosine(embedding, description))
+            scores[name] = 0.7 * similarity + 0.3 * keyword
+        category = max(scores, key=scores.get)
+        confidence = scores[category]
+        threshold = self.config.categories[category].get('confidence_threshold', self.config['classification_threshold'])
+        return (category if confidence >= threshold else 'General'), confidence

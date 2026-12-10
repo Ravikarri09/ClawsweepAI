@@ -1,12 +1,9 @@
-easyocr
-torch
-torchvision
-opencv-python
-pillow
-watchdog
-schedule
-plyer
-python-dotenv
-PyQt6
-fastapi
-uvicorn
+easyocr>=1.7.2,<2
+Pillow>=10.4,<13
+ImageHash>=4.3,<5
+watchdog>=4,<7
+numpy>=1.26,<3
+sentence-transformers>=3.4,<7
+PyYAML>=6.0.2,<7
+Send2Trash>=1.8.3,<3
+windows-toasts>=1.4,<2; sys_platform == 'win32'

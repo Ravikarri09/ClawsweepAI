@@ -1,0 +1,16 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+data/
+logs/
+models/
+samples/
+*.db
+*.db-*
+*.sqlite*
+.env
+config.local.yaml
+test-results.xml
